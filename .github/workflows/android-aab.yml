@@ -36,6 +36,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install build tools
         run: |
           npm install -g pnpm@10.28.2 eas-cli@28.3.0
