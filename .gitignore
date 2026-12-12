@@ -47,3 +47,11 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+.vercel
+.env*
+credentials.json
+credentials/
+*.jks
+*.keystore
+.env
+.env.*

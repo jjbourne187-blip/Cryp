@@ -20,9 +20,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const ENCRYPTION_SPECS = [
-  { label: "MESSAGE ENCRYPTION", value: "AES-256-GCM" },
-  { label: "KEY EXCHANGE", value: "ECDH-P256" },
-  { label: "IDENTITY KEYS", value: "RSA-4096" },
+  { label: "MESSAGE ENCRYPTION", value: "XSalsa20-Poly1305" },
+  { label: "KEY EXCHANGE", value: "X25519" },
+  { label: "IDENTITY KEYS", value: "X25519" },
   { label: "SIGNATURE", value: "ECDSA-SHA256" },
   { label: "PROTOCOL", value: "SIGNAL-BASED" },
   { label: "FORWARD SECRECY", value: "ENABLED" },
@@ -210,7 +210,7 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
           {keyVisible && (
-            <Text style={[styles.keyText, { color: colors.primary, borderTopColor: colors.border }]}>
+            <Text selectable style={[styles.keyText, { color: colors.primary, borderTopColor: colors.border }]}>
               {user?.publicKey}
             </Text>
           )}

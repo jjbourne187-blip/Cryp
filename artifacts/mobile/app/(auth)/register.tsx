@@ -135,7 +135,7 @@ export default function RegisterScreen() {
               <View style={styles.keyInfo}>
                 <Feather name="shield" size={12} color="#00AA29" />
                 <Text style={styles.keyInfoText}>
-                  RSA-4096 key pair will be generated for your identity
+                  X25519 key pair generated on this device. Keep your device safe.
                 </Text>
               </View>
 

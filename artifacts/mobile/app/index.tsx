@@ -1,18 +1,26 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Redirect } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
+import { useAuth } from "@/context/AuthContext";
 
 export default function Index() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={{
+        flex: 1,
+        backgroundColor: "#000",
+        alignItems: "center",
+        justifyContent: "center"
+      }}>
+        <ActivityIndicator color="#00FF41" size="large" />
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.loading}>
-      <ActivityIndicator color="#00FF41" size="large" />
-    </View>
+    <Redirect
+      href={user ? "/(main)/chats" : "/(auth)/login"}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    backgroundColor: "#000000",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

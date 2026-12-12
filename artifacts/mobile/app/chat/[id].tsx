@@ -6,6 +6,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   FlatList,
   Modal,
@@ -26,9 +27,11 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { conversations, getMessages, sendMessage, markRead, setGhostMode, deleteMessage, pollMessages, stopPolling } = useMessages();
+  const { conversations, getMessages, sendMessage, markRead, setGhostMode, deleteMessage, pollMessages, stopPolling, verifyContactKey } = useMessages();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [peerKey, setPeerKey] = useState("");
+  const [showVerify, setShowVerify] = useState(false);
   const [showGhostPicker, setShowGhostPicker] = useState(false);
   const ghostPickerAnim = useRef(new Animated.Value(0)).current;
   const flatRef = useRef<FlatList>(null);
@@ -71,11 +74,11 @@ export default function ChatScreen() {
   const handleSend = async () => {
     if (!text.trim() || !id || sending) return;
     const content = text.trim();
-    setText("");
     setSending(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await sendMessage(id, content, ghostDuration);
-    setSending(false);
+    try { await sendMessage(id, content, ghostDuration); setText(""); }
+    catch (err) { Alert.alert("Message not sent", err instanceof Error ? err.message : "Encryption failed"); }
+    finally { setSending(false); }
   };
 
   const handleExpire = useCallback((messageId: string) => {
@@ -107,7 +110,7 @@ export default function ChatScreen() {
           <View style={styles.encryptRow}>
             <Feather name="lock" size={10} color={colors.mutedForeground} />
             <Text style={[styles.encryptLabel, { color: colors.mutedForeground }]}>
-              END-TO-END ENCRYPTED
+              VERIFY PEER KEY BEFORE SENDING
             </Text>
           </View>
         </View>
@@ -137,6 +140,17 @@ export default function ChatScreen() {
         </TouchableOpacity>
       </View>
 
+      <TouchableOpacity onPress={() => setShowVerify(!showVerify)} style={{padding:12}}>
+        <Text style={{color:colors.primary}}>VERIFY CONTACT PUBLIC KEY</Text>
+      </TouchableOpacity>
+      {showVerify && <View style={{padding:12,gap:8}}>
+        <Text style={{color:colors.foreground}}>Ask the contact for their full public key in person or through an independently authenticated channel. Do not copy it from this server's contact list.</Text>
+        <TextInput value={peerKey} onChangeText={setPeerKey} autoCapitalize="none" autoCorrect={false} placeholder="x25519-v1:..." placeholderTextColor={colors.mutedForeground} style={{color:colors.foreground,borderWidth:1,borderColor:colors.border,padding:8}} />
+        <TouchableOpacity onPress={async () => {
+          try { if (!id) return; await verifyContactKey(id,peerKey); setPeerKey(""); setShowVerify(false); Alert.alert("Peer key verified"); }
+          catch(err) { Alert.alert("Verification failed",err instanceof Error ? err.message : "Invalid key"); }
+        }}><Text style={{color:colors.primary}}>CONFIRM INDEPENDENT KEY</Text></TouchableOpacity>
+      </View>}
       {/* Ghost mode active banner */}
       {ghostActive && (
         <View style={[styles.ghostBanner, { backgroundColor: "rgba(255,0,64,0.07)", borderBottomColor: "rgba(255,0,64,0.2)" }]}>

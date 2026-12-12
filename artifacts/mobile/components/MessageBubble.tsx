@@ -68,7 +68,7 @@ export default function MessageBubble({ message, isOwn, onExpire }: MessageBubbl
     }, 60);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [message.content]);
 
   // Ghost countdown + expiry
   useEffect(() => {
@@ -167,7 +167,7 @@ export default function MessageBubble({ message, isOwn, onExpire }: MessageBubbl
               <View style={styles.metaSep} />
             </>
           ) : null}
-          <Feather name="lock" size={9} color={metaColor} />
+          <Feather name={message.isEncrypted ? "lock" : "alert-triangle"} size={9} color={metaColor} />
           <Text style={[styles.time, { color: metaColor }]}>{" "}{time}</Text>
         </View>
       </View>

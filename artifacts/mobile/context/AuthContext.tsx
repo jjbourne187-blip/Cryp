@@ -1,3 +1,4 @@
+import { identity, assertIdentity } from "@/lib/e2ee";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
@@ -40,6 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const token = await AsyncStorage.getItem(SESSION_KEY);
         if (token) {
           const me = await apiGetMe();
+          await assertIdentity(me);
           setUser(me);
         }
       } catch (err) {
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     try {
       const { token, user: apiUser } = await apiLogin(username, password);
+      await assertIdentity(apiUser);
       await saveToken(token);
       setUser(apiUser);
       return { success: true };
@@ -71,7 +74,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: "All fields required" };
     }
     try {
-      const { token, user: apiUser } = await apiRegister(username, password, displayName);
+      const local = await identity(username, true);
+      const { token, user: apiUser } = await apiRegister(username, password, displayName, local.publicKey);
+      await assertIdentity(apiUser);
       await saveToken(token);
       setUser(apiUser);
       return { success: true };

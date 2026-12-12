@@ -12,11 +12,17 @@ export class ApiRequestError extends Error {
 }
 
 function getBase(): string {
-  if (Platform.OS === "web" && typeof window !== "undefined") {
-    return `${window.location.origin}/api`;
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+
+  if (apiUrl) {
+    return apiUrl.replace(/\/+$/, "").replace(/\/api$/, "") + "/api";
   }
-  const domain = process.env.EXPO_PUBLIC_DOMAIN;
-  return domain ? `https://${domain}/api` : "http://localhost:5000/api";
+
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return window.location.origin + "/api";
+  }
+
+  throw new Error("EXPO_PUBLIC_API_URL is not configured");
 }
 
 async function getToken(): Promise<string | null> {
@@ -93,6 +99,7 @@ export interface ApiConversation {
   id: string;
   participantIds: string[];
   participantNames: Record<string, string>;
+  participantKeys: Record<string, string>;
   lastMessage: string | null;
   lastMessageTime: string | null;
   ghostMode: number | null;
@@ -111,8 +118,8 @@ export interface ApiMessage {
 
 // ── Auth ───────────────────────────────────────────────────────────────────
 
-export async function apiRegister(username: string, password: string, displayName: string): Promise<{ token: string; user: ApiUser }> {
-  return request("POST", "/auth/register", { username, password, displayName }, false);
+export async function apiRegister(username: string, password: string, displayName: string, publicKey: string): Promise<{ token: string; user: ApiUser }> {
+  return request("POST", "/auth/register", { username, password, displayName, publicKey }, false);
 }
 
 export async function apiLogin(username: string, password: string): Promise<{ token: string; user: ApiUser }> {

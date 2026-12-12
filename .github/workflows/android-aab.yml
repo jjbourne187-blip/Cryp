@@ -1,0 +1,107 @@
+name: Build Cryptic Android AAB
+
+on:
+  push:
+    branches:
+      - play-aab
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    if: github.actor == 'jjbourne187-blip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EAS_SKIP_AUTO_FINGERPRINT: "1"
+      EXPO_NO_TELEMETRY: "1"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install build tools
+        run: |
+          npm install -g pnpm@10.28.2 eas-cli@28.3.0
+          sdkmanager "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.1.12297006"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate production URL
+        run: |
+          node -e '
+          const u=new URL(process.env.EXPO_PUBLIC_API_URL);
+          if(u.protocol!=="https:")process.exit(1);
+          '
+
+      - name: Build signed Android bundle
+        working-directory: artifacts/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CREDENTIALS_B64: ${{ secrets.ANDROID_CREDENTIALS_BASE64 }}
+        run: |
+          umask 077
+          mkdir -p credentials/android
+
+          printf '%s' "$KEYSTORE_B64" | \
+            base64 -d > credentials/android/keystore.jks
+
+          printf '%s' "$CREDENTIALS_B64" | \
+            base64 -d > credentials.json
+
+          node <<'NODE'
+          const fs = require("fs");
+          const c = require("./credentials.json");
+          const k = c.android.keystore;
+          console.log("::add-mask::"+k.keystorePassword);
+          console.log("::add-mask::"+k.keyPassword);
+          k.keystorePath = "credentials/android/keystore.jks";
+          fs.writeFileSync("credentials.json",JSON.stringify(c));
+          NODE
+
+          eas build \
+            --platform android \
+            --profile production \
+            --local \
+            --non-interactive \
+            --output "$RUNNER_TEMP/Cryptic-release.aab"
+
+      - name: Verify signed bundle
+        run: |
+          jarsigner -verify "$RUNNER_TEMP/Cryptic-release.aab"
+          keytool -printcert \
+            -jarfile "$RUNNER_TEMP/Cryptic-release.aab"
+
+      - name: Remove signing files
+        if: always()
+        run: |
+          rm -f artifacts/mobile/credentials.json
+          rm -f artifacts/mobile/credentials/android/keystore.jks
+
+      - name: Upload Android App Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cryptic-release
+          path: ${{ runner.temp }}/Cryptic-release.aab
+          if-no-files-found: error
+          retention-days: 7
